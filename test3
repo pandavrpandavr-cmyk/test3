@@ -1,0 +1,322 @@
+-- BlossomHub Premium GUI (all-in-one, fixed sidebar + popup + fast fly)
+local player = game.Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Root GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BlossomHub"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- === Toggle Button ===
+local toggleButton = Instance.new("ImageButton")
+toggleButton.Name = "BlossomToggle"
+toggleButton.Size = UDim2.new(0, 60, 0, 60)
+toggleButton.Position = UDim2.new(0.05, 0, 0.1, 0)
+toggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggleButton.Image = "rbxassetid://89083410710789"
+toggleButton.Active = true
+toggleButton.Draggable = true
+toggleButton.Parent = screenGui
+Instance.new("UICorner", toggleButton).CornerRadius = UDim.new(1, 0)
+
+-- === Main Window ===
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "Main"
+mainFrame.Size = UDim2.new(0, 780, 0, 480)
+mainFrame.Position = UDim2.new(0.15, 0, 0.2, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+mainFrame.Visible = false
+mainFrame.Parent = screenGui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+
+-- === Header (draggable) ===
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 50)
+header.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+header.Parent = mainFrame
+
+local headerLabel = Instance.new("TextLabel")
+headerLabel.Size = UDim2.new(1, 0, 1, 0)
+headerLabel.BackgroundTransparency = 1
+headerLabel.Font = Enum.Font.GothamBold
+headerLabel.Text = "BlossomHub"
+headerLabel.TextSize = 24
+headerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+headerLabel.Parent = header
+
+local headerLine = Instance.new("Frame")
+headerLine.Size = UDim2.new(1, 0, 0, 2)
+headerLine.Position = UDim2.new(0, 0, 1, -2)
+headerLine.BackgroundColor3 = Color3.fromRGB(255, 105, 180)
+headerLine.Parent = header
+
+-- Drag main by header
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+header.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+		local delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+-- === Sidebar ===
+local sideBar = Instance.new("Frame")
+sideBar.Name = "Sidebar"
+sideBar.Size = UDim2.new(0, 170, 1, -50)
+sideBar.Position = UDim2.new(0, 0, 0, 50)
+sideBar.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+sideBar.Parent = mainFrame
+Instance.new("UICorner", sideBar).CornerRadius = UDim.new(0, 12)
+
+local logo = Instance.new("ImageLabel")
+logo.Size = UDim2.new(0, 80, 0, 80)
+logo.Position = UDim2.new(0.5, -40, 0, 10)
+logo.BackgroundTransparency = 1
+logo.Image = "rbxassetid://89083410710789"
+logo.Parent = sideBar
+
+local tabContainer = Instance.new("Frame")
+tabContainer.Size = UDim2.new(1, 0, 1, -110)
+tabContainer.Position = UDim2.new(0, 0, 0, 100)
+tabContainer.BackgroundTransparency = 1
+tabContainer.Parent = sideBar
+
+local tabsLayout = Instance.new("UIListLayout")
+tabsLayout.Parent = tabContainer
+tabsLayout.Padding = UDim.new(0, 8)
+tabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local contentArea = Instance.new("Frame")
+contentArea.Name = "ContentArea"
+contentArea.Size = UDim2.new(1, -170, 1, -50)
+contentArea.Position = UDim2.new(0, 170, 0, 50)
+contentArea.BackgroundTransparency = 1
+contentArea.Parent = mainFrame
+
+local function createContentCard(visible)
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -20, 1, -20)
+	card.Position = UDim2.new(0, 10, 0, 10)
+	card.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+	card.Visible = visible or false
+	card.Parent = contentArea
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+	return card
+end
+
+local tabNames = {"Main", "Stealer", "Helper", "Player", "Finder", "Server", "Discord"}
+local tabFrames = {}
+for i, name in ipairs(tabNames) do
+	local btn = Instance.new("TextButton")
+	btn.Name = name .. "Tab"
+	btn.Size = UDim2.new(1, -20, 0, 40)
+	btn.BackgroundColor3 = (name == "Discord") and Color3.fromRGB(255, 105, 180) or Color3.fromRGB(45, 45, 45)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 16
+	btn.Text = name
+	btn.LayoutOrder = i
+	btn.Parent = tabContainer
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+	local page = createContentCard(i == 1)
+	tabFrames[name] = page
+
+	btn.MouseButton1Click:Connect(function()
+		for _, frame in pairs(tabFrames) do frame.Visible = false end
+		page.Visible = true
+	end)
+end
+
+-- === Helper for base detection ===
+local function getMyBase()
+	if workspace:FindFirstChild("Bases") then
+		local b = workspace.Bases:FindFirstChild(player.Name)
+		if b then return b end
+		for _, m in ipairs(workspace.Bases:GetChildren()) do
+			if m:GetAttribute("Owner") == player.Name then return m end
+		end
+	end
+	local direct = workspace:FindFirstChild(player.Name .. "Base")
+	if direct then return direct end
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Model") and (obj:GetAttribute("Owner") == player.Name) then
+			return obj
+		end
+	end
+	return nil
+end
+local function getModelCFrame(m)
+	if m:IsA("BasePart") then return m.CFrame end
+	if m:IsA("Model") then
+		if m.PrimaryPart then return m.PrimaryPart.CFrame end
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then return d.CFrame end
+		end
+	end
+	return nil
+end
+
+-- === Flying logic ===
+local flying = false
+local function flyToMyBase()
+	local character = player.Character or player.CharacterAdded:Wait()
+	local root = character:WaitForChild("HumanoidRootPart")
+	local base = getMyBase()
+	if not base then warn("BlossomHub: Could not find your base.") return end
+	local baseCF = getModelCFrame(base)
+	if not baseCF then warn("BlossomHub: Base has no valid part.") return end
+
+	flying = true
+	while flying and root and root.Parent do
+		local goal = { CFrame = baseCF + Vector3.new(0, 10, 0) }
+		local ti = TweenInfo.new(0.25, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+		local tween = TweenService:Create(root, ti, goal)
+		tween:Play()
+		tween.Completed:Wait()
+
+		-- stop ONLY when really close
+		if (root.Position - (baseCF.Position + Vector3.new(0, 10, 0))).Magnitude < 8 then
+			flying = false
+		end
+	end
+end
+
+-- === Stealer tab ===
+local stealerPage = tabFrames["Stealer"]
+local togglePopupBtn = Instance.new("TextButton")
+togglePopupBtn.Size = UDim2.new(0.9, 0, 0, 40)
+togglePopupBtn.Position = UDim2.new(0.05, 0, 0, 20)
+togglePopupBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+togglePopupBtn.TextColor3 = Color3.new(1, 1, 1)
+togglePopupBtn.Font = Enum.Font.GothamBold
+togglePopupBtn.TextSize = 18
+togglePopupBtn.Text = "Open Base Controls"
+togglePopupBtn.Parent = stealerPage
+Instance.new("UICorner", togglePopupBtn).CornerRadius = UDim.new(0, 8)
+
+-- === Popup (independent, stays even if main closed) ===
+local popup = Instance.new("Frame")
+popup.Name = "FlyPopup"
+popup.Size = UDim2.new(0, 280, 0, 160)
+popup.Position = UDim2.new(0.5, -140, 0.5, -80)
+popup.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+popup.Visible = false
+popup.ZIndex = 10
+popup.Parent = screenGui
+Instance.new("UICorner", popup).CornerRadius = UDim.new(0, 12)
+
+-- Popup header (draggable, stays attached)
+local popupHeader = Instance.new("Frame")
+popupHeader.Size = UDim2.new(1, 0, 0, 40)
+popupHeader.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+popupHeader.Parent = popup
+
+local popupTitle = Instance.new("TextLabel")
+popupTitle.Size = UDim2.new(1, 0, 1, 0)
+popupTitle.BackgroundTransparency = 1
+popupTitle.Text = "Base Controls"
+popupTitle.Font = Enum.Font.GothamBold
+popupTitle.TextSize = 20
+popupTitle.TextColor3 = Color3.fromRGB(255, 105, 180)
+popupTitle.Parent = popupHeader
+
+local popupLine = Instance.new("Frame")
+popupLine.Size = UDim2.new(1, 0, 0, 2)
+popupLine.Position = UDim2.new(0, 0, 1, -2)
+popupLine.BackgroundColor3 = Color3.fromRGB(255, 105, 180)
+popupLine.Parent = popupHeader
+
+-- Drag popup by header
+local dragging2, dragStart2, startPos2
+popupHeader.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging2 = true
+		dragStart2 = input.Position
+		startPos2 = popup.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging2 = false
+			end
+		end)
+	end
+end)
+popupHeader.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement and dragging2 then
+		local delta = input.Position - dragStart2
+		popup.Position = UDim2.new(startPos2.X.Scale, startPos2.X.Offset + delta.X,
+			startPos2.Y.Scale, startPos2.Y.Offset + delta.Y)
+	end
+end)
+
+-- === Buttons inside popup ===
+local flyToBaseBtn = Instance.new("TextButton")
+flyToBaseBtn.Size = UDim2.new(0.8, 0, 0, 40)
+flyToBaseBtn.Position = UDim2.new(0.1, 0, 0.45, 0)
+flyToBaseBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+flyToBaseBtn.Text = "Fly to Base"
+flyToBaseBtn.TextColor3 = Color3.new(1, 1, 1)
+flyToBaseBtn.Font = Enum.Font.GothamBold
+flyToBaseBtn.TextSize = 18
+flyToBaseBtn.ZIndex = 11
+flyToBaseBtn.Parent = popup
+Instance.new("UICorner", flyToBaseBtn).CornerRadius = UDim.new(0, 8)
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.Size = UDim2.new(0.32, 0, 0, 30)
+stopBtn.Position = UDim2.new(0.05, 0, 0.8, 0)
+stopBtn.BackgroundColor3 = Color3.fromRGB(80, 0, 0)
+stopBtn.Text = "Stop"
+stopBtn.TextColor3 = Color3.new(1, 1, 1)
+stopBtn.Font = Enum.Font.GothamBold
+stopBtn.TextSize = 16
+stopBtn.ZIndex = 11
+stopBtn.Parent = popup
+Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0, 6)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0.32, 0, 0, 30)
+closeBtn.Position = UDim2.new(0.63, 0, 0.8, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(80, 0, 0)
+closeBtn.Text = "Close"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 16
+closeBtn.ZIndex = 11
+closeBtn.Parent = popup
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+-- === Events ===
+togglePopupBtn.MouseButton1Click:Connect(function()
+	popup.Visible = not popup.Visible
+end)
+flyToBaseBtn.MouseButton1Click:Connect(function()
+	if not flying then flyToMyBase() end
+end)
+stopBtn.MouseButton1Click:Connect(function()
+	flying = false
+end)
+closeBtn.MouseButton1Click:Connect(function()
+	popup.Visible = false
+end)
+
+-- Toggle main GUI with circle button
+toggleButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = not mainFrame.Visible
+end)
